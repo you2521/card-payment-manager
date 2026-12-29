@@ -3,7 +3,7 @@ import { BankAccount, CreditCard } from '../types';
 import { getDaysUntilNextPayment } from '../utils/paymentUtils';
 import { getBrandColorConfig, getAccessibleColorHex } from '../utils/colors';
 import { formatYen } from '../utils/moneyForwardParser';
-import { Plus, ChevronRight } from 'lucide-react';
+import { Plus } from 'lucide-react';
 
 interface AccountManagementViewProps {
   accounts: BankAccount[];
@@ -150,29 +150,23 @@ export const AccountManagementView: React.FC<AccountManagementViewProps> = ({
                     </div>
                   </div>
 
-                  {/* 右端：現在残高（表示ON時）＋シンプルな線シェブロン */}
-                  <div className="flex items-center gap-2 shrink-0 mt-0.5">
-                    {showAmounts && (
-                      <div className="text-right">
-                        <div className="text-sm sm:text-base font-mono font-bold text-[var(--dads-sumi-900)] leading-tight whitespace-nowrap">
-                          {account.balance !== undefined ? formatYen(account.balance) : '残高未入力'}
-                        </div>
-                        {account.balance !== undefined && hasConfirmed && (
-                          <div
-                            className={`text-[11px] font-bold leading-tight mt-0.5 whitespace-nowrap ${
-                              shortfall > 0 ? 'text-[var(--dads-danger)]' : 'text-[var(--dads-success)]'
-                            }`}
-                          >
-                            {shortfall > 0 ? `${formatYen(shortfall)} 不足` : '残高OK'}
-                          </div>
-                        )}
+                  {/* 右端：現在残高（表示ON時のみ） */}
+                  {showAmounts && (
+                    <div className="text-right shrink-0 mt-0.5">
+                      <div className="text-sm sm:text-base font-mono font-bold text-[var(--dads-sumi-900)] leading-tight whitespace-nowrap">
+                        {account.balance !== undefined ? formatYen(account.balance) : '残高未入力'}
                       </div>
-                    )}
-                    <ChevronRight
-                      strokeWidth={1.75}
-                      className="h-5 w-5 text-[var(--dads-sumi-500)] group-hover:text-[var(--color-primary)] transition-colors shrink-0"
-                    />
-                  </div>
+                      {account.balance !== undefined && hasConfirmed && (
+                        <div
+                          className={`text-[11px] font-bold leading-tight mt-0.5 whitespace-nowrap ${
+                            shortfall > 0 ? 'text-[var(--dads-danger)]' : 'text-[var(--dads-success)]'
+                          }`}
+                        >
+                          {shortfall > 0 ? `${formatYen(shortfall)} 不足` : '残高OK'}
+                        </div>
+                      )}
+                    </div>
+                  )}
                 </div>
 
                 {/* カード中央：紐づくクレジットカード一覧（枠線なしの軽量チップで統一） */}

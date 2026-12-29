@@ -3,7 +3,7 @@ import { CreditCard, BankAccount } from '../types';
 import { formatPaymentDay, getBankAccount, sortCardsByPaymentDay } from '../utils/paymentUtils';
 import { getBrandColorConfig, getAccessibleColorHex } from '../utils/colors';
 import { formatYen } from '../utils/moneyForwardParser';
-import { Plus, ChevronRight, Calendar, Landmark, AlertCircle } from 'lucide-react';
+import { Plus, Calendar, Landmark, AlertCircle } from 'lucide-react';
 
 interface CardManagementViewProps {
   cards: CreditCard[];
@@ -114,8 +114,8 @@ export const CardManagementView: React.FC<CardManagementViewProps> = ({
                     </span>
                   </div>
 
-                  {/* 下段：口座名・締め日タグ */}
-                  <div className="flex items-center gap-2 min-w-0 flex-wrap">
+                  {/* 下段：口座名・締め日タグ・金額 */}
+                  <div className="flex items-center justify-between flex-wrap gap-x-2 gap-y-1 min-w-0">
                     {account ? (
                       <div className="inline-flex items-center gap-1.5 min-w-0 text-xs sm:text-sm">
                         <Landmark
@@ -123,7 +123,7 @@ export const CardManagementView: React.FC<CardManagementViewProps> = ({
                           className="h-3.5 w-3.5 shrink-0"
                           style={{ color: accColor }}
                         />
-                        <span className="font-bold text-[var(--dads-sumi-900)] truncate max-w-[180px] sm:max-w-none">
+                        <span className="font-bold text-[var(--dads-sumi-900)]">
                           {account.name}
                         </span>
                       </div>
@@ -154,13 +154,13 @@ export const CardManagementView: React.FC<CardManagementViewProps> = ({
                     )}
 
                     {showAmounts && (
-                      <span className="text-xs font-mono shrink-0 ml-auto">
+                      <span className="text-xs font-mono shrink-0 ml-auto whitespace-nowrap">
                         {card.nextPaymentAmount !== undefined && card.paymentAmountStatus !== 'unconfirmed' ? (
                           <strong className="text-[var(--dads-sumi-900)]">{formatYen(card.nextPaymentAmount)}</strong>
                         ) : card.nextPaymentAmount !== undefined && card.paymentAmountStatus === 'unconfirmed' ? (
                           <span className="font-bold text-[var(--dads-sumi-700)]">仮 {formatYen(card.nextPaymentAmount)}</span>
                         ) : card.unbilledAmount !== undefined ? (
-                          <span className="text-[var(--dads-sumi-500)]">未確定 · 利用 {formatYen(card.unbilledAmount)}</span>
+                          <span className="text-[var(--dads-sumi-500)]">利用 {formatYen(card.unbilledAmount)}</span>
                         ) : (
                           <span className="text-[var(--dads-sumi-500)]">未確定</span>
                         )}
@@ -168,12 +168,6 @@ export const CardManagementView: React.FC<CardManagementViewProps> = ({
                     )}
                   </div>
                 </div>
-
-                {/* 右側：シンプルな線シェブロン（編集・削除はカードタップ後のモーダルから実行） */}
-                <ChevronRight
-                  strokeWidth={1.75}
-                  className="h-5 w-5 text-[var(--dads-sumi-500)] group-hover:text-[var(--color-primary)] transition-colors shrink-0"
-                />
               </div>
             );
           })}

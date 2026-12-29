@@ -185,8 +185,8 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
     }
     if (card.unbilledAmount !== undefined) {
       return (
-        <span className="text-[11px] text-[var(--dads-sumi-500)] font-mono shrink-0">
-          未確定 (利用 {formatYen(card.unbilledAmount)})
+        <span className="text-[11px] sm:text-xs text-[var(--dads-sumi-500)] font-mono shrink-0 whitespace-nowrap">
+          利用 {formatYen(card.unbilledAmount)}
         </span>
       );
     }
@@ -297,22 +297,22 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
 
       {/* 金額表示モードON時のみ：残高・確定予定合計・MF更新アクションバー */}
       {showAmounts && (
-        <div className="dads-card px-3.5 py-2.5 flex items-center justify-between gap-2.5 flex-wrap">
-          <div className="flex items-center gap-3 sm:gap-4 min-w-0 flex-wrap text-xs sm:text-sm">
-            <div className="flex items-baseline gap-1.5">
-              <span className="text-[11px] font-bold text-[var(--dads-sumi-700)]">口座残高</span>
+        <div className="dads-card px-3 py-2 flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2.5 sm:gap-4 min-w-0 flex-wrap text-xs sm:text-sm">
+            <div className="flex items-baseline gap-1 whitespace-nowrap">
+              <span className="text-[11px] font-bold text-[var(--dads-sumi-700)]">残高</span>
               <span className="font-mono font-bold text-[var(--dads-sumi-900)]">
                 {amountSummary.hasAnyBalance ? formatYen(amountSummary.totalBalance) : '未入力'}
               </span>
             </div>
-            <div className="flex items-baseline gap-1.5">
-              <span className="text-[11px] font-bold text-[var(--dads-sumi-700)]">確定予定</span>
+            <div className="flex items-baseline gap-1 whitespace-nowrap">
+              <span className="text-[11px] font-bold text-[var(--dads-sumi-700)]">予定</span>
               <span className="font-mono font-bold text-[var(--dads-sumi-900)]">
                 {formatYen(amountSummary.totalConfirmedPayment)}
               </span>
             </div>
             {amountSummary.shortageCount > 0 && (
-              <span className="text-[11px] font-bold px-2 py-0.5 rounded-[4px] bg-[var(--dads-danger-bg)] text-[var(--dads-danger)] border border-[var(--dads-danger)] whitespace-nowrap">
+              <span className="text-[11px] font-bold px-1.5 py-0.5 rounded-[4px] bg-[var(--dads-danger-bg)] text-[var(--dads-danger)] border border-[var(--dads-danger)] whitespace-nowrap">
                 不足 {amountSummary.shortageCount}口座
               </span>
             )}
@@ -324,7 +324,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               className="dads-action-btn hover:border-[var(--color-primary)] hover:text-[var(--color-primary)] shrink-0"
             >
               <RefreshCw strokeWidth={1.75} className="h-3.5 w-3.5" />
-              <span>金額を更新</span>
+              <span>更新</span>
             </button>
           )}
         </div>
@@ -387,7 +387,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                       e.stopPropagation();
                       onEditCard(card);
                     }}
-                    className="py-1.5 first:pt-0 last:pb-0 flex flex-col sm:flex-row sm:items-center justify-between gap-1 sm:gap-2 min-w-0"
+                    className="py-1.5 first:pt-0 last:pb-0 flex flex-col gap-1 min-w-0"
                   >
                     <div className="flex items-center gap-2 min-w-0">
                       <span
@@ -400,7 +400,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                     </div>
 
                     {/* 口座表示（＆金額表示ON時は金額） */}
-                    <div className="text-xs sm:text-sm text-[var(--dads-sumi-700)] flex items-center justify-between sm:justify-end gap-2 pl-5 sm:pl-0 shrink-0">
+                    <div className="text-xs sm:text-sm text-[var(--dads-sumi-700)] flex items-center justify-between flex-wrap gap-x-2 gap-y-0.5 min-w-0">
                       <div className="flex items-center gap-1.5 min-w-0">
                         <Landmark
                           strokeWidth={1.75}
@@ -408,7 +408,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                           style={{ color: acc ? accColor : 'var(--color-primary)' }}
                         />
                         {acc ? (
-                          <span className="font-bold text-[var(--dads-sumi-900)] truncate max-w-[160px] sm:max-w-none">
+                          <span className="font-bold text-[var(--dads-sumi-900)]">
                             {acc.name}
                           </span>
                         ) : (
@@ -421,12 +421,6 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                 );
               })}
             </div>
-
-            {/* 右側：シンプルな線シェブロン */}
-            <ChevronRight
-              strokeWidth={1.75}
-              className="h-5 w-5 text-[var(--dads-sumi-500)] group-hover:text-[var(--color-primary)] transition-colors shrink-0"
-            />
           </div>
         </section>
       )}
@@ -497,7 +491,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                           e.stopPropagation();
                           onEditCard(card);
                         }}
-                        className="py-1.5 first:pt-0 last:pb-0 flex flex-col sm:flex-row sm:items-center justify-between gap-1 sm:gap-2 min-w-0"
+                        className="py-1.5 first:pt-0 last:pb-0 flex flex-col gap-1 min-w-0"
                       >
                         <div className="flex items-center gap-2 min-w-0">
                           <span
@@ -510,7 +504,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                         </div>
 
                         {/* 口座表示（＆金額表示ON時は金額） */}
-                        <div className="text-xs sm:text-sm text-[var(--dads-sumi-700)] flex items-center justify-between sm:justify-end gap-2 pl-5 sm:pl-0 shrink-0">
+                        <div className="text-xs sm:text-sm text-[var(--dads-sumi-700)] flex items-center justify-between flex-wrap gap-x-2 gap-y-0.5 min-w-0">
                           <div className="flex items-center gap-1.5 min-w-0">
                             <Landmark
                               strokeWidth={1.75}
@@ -518,7 +512,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                               style={{ color: acc ? accColor : 'var(--color-primary)' }}
                             />
                             {acc ? (
-                              <span className="font-bold text-[var(--dads-sumi-900)] truncate max-w-[160px] sm:max-w-none">
+                              <span className="font-bold text-[var(--dads-sumi-900)]">
                                 {acc.name}
                               </span>
                             ) : (
@@ -531,12 +525,6 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                     );
                   })}
                 </div>
-
-                {/* 右側：シンプルな線シェブロン */}
-                <ChevronRight
-                  strokeWidth={1.75}
-                  className="h-5 w-5 text-[var(--dads-sumi-500)] group-hover:text-[var(--color-primary)] transition-colors shrink-0"
-                />
               </div>
             ))}
           </div>
