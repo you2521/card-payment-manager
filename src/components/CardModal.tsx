@@ -13,6 +13,7 @@ interface CardModalProps {
   onOpenAddAccountModal?: () => void;
   onDeleteCard?: (cardId: string) => void;
   isDark?: boolean;
+  showAmounts?: boolean;
 }
 
 const COLOR_OPTIONS = [
@@ -48,6 +49,7 @@ export const CardModal: React.FC<CardModalProps> = ({
   onOpenAddAccountModal,
   onDeleteCard,
   isDark = false,
+  showAmounts = false,
 }) => {
   const [name, setName] = useState('');
   const [paymentDayType, setPaymentDayType] = useState<PaymentDayType>('day');
@@ -57,6 +59,8 @@ export const CardModal: React.FC<CardModalProps> = ({
   const [brandColor, setBrandColor] = useState('indigo');
   const [memo, setMemo] = useState('');
   const [adjustForBankHolidays, setAdjustForBankHolidays] = useState<boolean>(true);
+  const [nextPaymentAmountInput, setNextPaymentAmountInput] = useState('');
+  const [paymentAmountStatus, setPaymentAmountStatus] = useState<'confirmed' | 'unconfirmed'>('confirmed');
   const [error, setError] = useState('');
 
   const suggestion = suggestCardColor(name);
@@ -79,6 +83,10 @@ export const CardModal: React.FC<CardModalProps> = ({
       setBrandColor(editingCard.brandColor || 'indigo');
       setMemo(editingCard.memo || '');
       setAdjustForBankHolidays(editingCard.adjustForBankHolidays ?? true);
+      setNextPaymentAmountInput(
+        editingCard.nextPaymentAmount !== undefined ? String(editingCard.nextPaymentAmount) : ''
+      );
+      setPaymentAmountStatus(editingCard.paymentAmountStatus === 'unconfirmed' ? 'unconfirmed' : 'confirmed');
     } else {
       setName('');
       setPaymentDayType('day');
@@ -88,6 +96,8 @@ export const CardModal: React.FC<CardModalProps> = ({
       setBrandColor('indigo');
       setMemo('');
       setAdjustForBankHolidays(true);
+      setNextPaymentAmountInput('');
+      setPaymentAmountStatus('confirmed');
     }
     setError('');
   }, [editingCard, isOpen, bankAccounts]);
@@ -105,19 +115,25 @@ export const CardModal: React.FC<CardModalProps> = ({
       return;
     }
 
-    onSave(
-      {
-        name: name.trim(),
-        paymentDayType,
-        paymentDayValue: paymentDayType === 'day' ? Number(paymentDayValue) : undefined,
-        bankAccountId,
-        closingDay: closingDay.trim() || undefined,
-        brandColor,
-        memo: memo.trim() || undefined,
-        adjustForBankHolidays,
-      },
-      editingCard?.id
-    );
+    const payload: Omit<CreditCard, 'id'> = {
+      name: name.trim(),
+      paymentDayType,
+      paymentDayValue: paymentDayType === 'day' ? Number(paymentDayValue) : undefined,
+      bankAccountId,
+      closingDay: closingDay.trim() || undefined,
+      brandColor,
+      memo: memo.trim() || undefined,
+      adjustForBankHolidays,
+    };
+
+    if (showAmounts) {
+      const cleaned = nextPaymentAmountInput.replace(/[,¥￥円\s]/g, '');
+      const num = cleaned === '' ? undefined : Number.parseInt(cleaned, 10);
+      payload.nextPaymentAmount = cleaned !== '' && Number.isFinite(num) ? Math.abs(num!) : undefined;
+      payload.paymentAmountStatus = payload.nextPaymentAmount !== undefined ? paymentAmountStatus : undefined;
+    }
+
+    onSave(payload, editingCard?.id);
 
     onClose();
   };
@@ -310,6 +326,45 @@ export const CardModal: React.FC<CardModalProps> = ({
               </select>
             )}
           </div>
+
+          {/* 次回支払い額（金額表示モードON時のみ） */}
+          {showAmounts && (
+            <div>
+              <div className="flex items-center justify-between mb-1.5">
+                <label className="text-xs sm:text-sm font-bold text-[var(--dads-sumi-900)]">
+                  次回支払い額（円）
+                </label>
+                <span className="text-[11px] text-[var(--dads-sumi-500)]">任意</span>
+              </div>
+              <div className="flex items-center gap-2">
+                <div className="flex items-center gap-1 flex-1">
+                  <span className="text-sm font-bold text-[var(--dads-sumi-700)]">¥</span>
+                  <input
+                    type="number"
+                    inputMode="numeric"
+                    min="0"
+                    value={nextPaymentAmountInput}
+                    onChange={(e) => setNextPaymentAmountInput(e.target.value)}
+                    placeholder="例: 42534"
+                    className="w-full rounded-[4px] bg-[var(--dads-white)] border border-[var(--dads-gray-300)] px-3 py-2 text-sm font-mono font-bold text-[var(--dads-sumi-900)] placeholder-[var(--dads-sumi-500)] focus:outline-none focus:ring-2 focus:ring-[var(--color-primary)]"
+                  />
+                </div>
+                <button
+                  type="button"
+                  onClick={() =>
+                    setPaymentAmountStatus((prev) => (prev === 'confirmed' ? 'unconfirmed' : 'confirmed'))
+                  }
+                  className={`px-3 py-2 rounded-[4px] text-xs font-bold shrink-0 cursor-pointer border ${
+                    paymentAmountStatus === 'confirmed'
+                      ? 'bg-[var(--dads-success-bg)] text-[var(--dads-success)] border-[var(--dads-success)]'
+                      : 'bg-[var(--dads-gray-100)] text-[var(--dads-sumi-700)] border-[var(--dads-gray-300)]'
+                  }`}
+                >
+                  {paymentAmountStatus === 'confirmed' ? '確定' : '未確定'}
+                </button>
+              </div>
+            </div>
+          )}
 
           {/* 締め日（任意） */}
           <div>

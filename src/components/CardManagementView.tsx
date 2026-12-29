@@ -2,12 +2,14 @@ import React, { useMemo } from 'react';
 import { CreditCard, BankAccount } from '../types';
 import { formatPaymentDay, getBankAccount, sortCardsByPaymentDay } from '../utils/paymentUtils';
 import { getBrandColorConfig, getAccessibleColorHex } from '../utils/colors';
+import { formatYen } from '../utils/moneyForwardParser';
 import { Plus, ChevronRight, Calendar, Landmark, AlertCircle } from 'lucide-react';
 
 interface CardManagementViewProps {
   cards: CreditCard[];
   accounts: BankAccount[];
   isDark?: boolean;
+  showAmounts?: boolean;
   onOpenAddCard: () => void;
   onEditCard: (card: CreditCard) => void;
   onDeleteCard: (cardId: string) => void;
@@ -18,6 +20,7 @@ export const CardManagementView: React.FC<CardManagementViewProps> = ({
   cards,
   accounts,
   isDark = false,
+  showAmounts = false,
   onOpenAddCard,
   onEditCard,
   onOpenAddAccount,
@@ -147,6 +150,20 @@ export const CardManagementView: React.FC<CardManagementViewProps> = ({
                     {card.memo && (
                       <span className="text-xs text-[var(--dads-sumi-700)] truncate">
                         · {card.memo}
+                      </span>
+                    )}
+
+                    {showAmounts && (
+                      <span className="text-xs font-mono shrink-0 ml-auto">
+                        {card.nextPaymentAmount !== undefined && card.paymentAmountStatus !== 'unconfirmed' ? (
+                          <strong className="text-[var(--dads-sumi-900)]">{formatYen(card.nextPaymentAmount)}</strong>
+                        ) : card.nextPaymentAmount !== undefined && card.paymentAmountStatus === 'unconfirmed' ? (
+                          <span className="font-bold text-[var(--dads-sumi-700)]">仮 {formatYen(card.nextPaymentAmount)}</span>
+                        ) : card.unbilledAmount !== undefined ? (
+                          <span className="text-[var(--dads-sumi-500)]">未確定 · 利用 {formatYen(card.unbilledAmount)}</span>
+                        ) : (
+                          <span className="text-[var(--dads-sumi-500)]">未確定</span>
+                        )}
                       </span>
                     )}
                   </div>

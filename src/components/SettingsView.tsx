@@ -14,6 +14,8 @@ import {
   PlusSquare,
   ChevronDown,
   ChevronUp,
+  Wallet,
+  RefreshCw,
 } from 'lucide-react';
 import { CreditCard, BankAccount, ThemeAccentColor } from '../types';
 import { THEME_COLOR_PRESETS } from '../utils/themeColors';
@@ -24,6 +26,9 @@ interface SettingsViewProps {
   isDark?: boolean;
   adjustForBankHolidays: boolean;
   onToggleBankHolidayAdjustment: (enabled: boolean) => void;
+  showAmounts: boolean;
+  onToggleShowAmounts: (enabled: boolean) => void;
+  onOpenMfSync: () => void;
   onRestoreData: (newCards: CreditCard[], newAccounts: BankAccount[]) => void;
   themeAccentColor: ThemeAccentColor;
   onChangeThemeColor: (color: ThemeAccentColor) => void;
@@ -35,6 +40,9 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   isDark = false,
   adjustForBankHolidays,
   onToggleBankHolidayAdjustment,
+  showAmounts,
+  onToggleShowAmounts,
+  onOpenMfSync,
   onRestoreData,
   themeAccentColor,
   onChangeThemeColor,
@@ -265,6 +273,45 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 <span className="dads-switch-thumb" />
               </span>
             </label>
+          </div>
+
+          {/* 行3: 残高・支払い額の表示切替＆マネーフォワード連携 */}
+          <div className="p-3.5 sm:p-4 space-y-3">
+            <div className="flex items-center justify-between gap-3">
+              <div className="min-w-0 space-y-0.5">
+                <div className="flex items-center gap-2">
+                  <Wallet strokeWidth={1.75} className="h-4 w-4 text-[var(--color-primary)] shrink-0" />
+                  <h3 className="text-sm sm:text-base font-bold text-[var(--dads-sumi-900)]">
+                    残高・支払い額を表示する
+                  </h3>
+                </div>
+                <p className="text-xs text-[var(--dads-sumi-700)] leading-snug">
+                  口座残高・カード請求額の表示と残高不足チェックを有効化
+                </p>
+              </div>
+
+              <label className="dads-switch" aria-label="残高・支払い額を表示するを切り替え">
+                <input
+                  type="checkbox"
+                  checked={showAmounts}
+                  onChange={(e) => onToggleShowAmounts(e.target.checked)}
+                />
+                <span className="dads-switch-track">
+                  <span className="dads-switch-thumb" />
+                </span>
+              </label>
+            </div>
+
+            {showAmounts && (
+              <button
+                type="button"
+                onClick={onOpenMfSync}
+                className="w-full flex items-center justify-center gap-2 px-4 py-2.5 rounded-[4px] border border-[var(--color-primary)] bg-[var(--dads-white)] hover:bg-[var(--color-primary-subtle)] dark:hover:bg-[var(--color-primary-subtle-dark)] text-[var(--color-primary)] text-xs sm:text-sm font-bold transition-colors cursor-pointer"
+              >
+                <RefreshCw strokeWidth={1.75} className="h-4 w-4" />
+                <span>マネーフォワード連携・金額を更新</span>
+              </button>
+            )}
           </div>
         </div>
       </section>

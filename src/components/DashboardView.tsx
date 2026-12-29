@@ -5,6 +5,7 @@ import {
   getBankAccount,
 } from '../utils/paymentUtils';
 import { getBrandColorConfig, getAccessibleColorHex } from '../utils/colors';
+import { formatYen } from '../utils/moneyForwardParser';
 import {
   Landmark,
   Plus,
@@ -12,6 +13,7 @@ import {
   ChevronRight,
   CreditCard as CardIcon,
   CheckCircle2,
+  RefreshCw,
 } from 'lucide-react';
 
 interface DashboardViewProps {
@@ -19,6 +21,8 @@ interface DashboardViewProps {
   accounts: BankAccount[];
   isDark?: boolean;
   adjustForBankHolidays?: boolean;
+  showAmounts?: boolean;
+  onOpenMfSync?: () => void;
   onEditCard: (card: CreditCard) => void;
   onDeleteCard: (cardId: string) => void;
   onEditAccount: (account: BankAccount) => void;
@@ -32,6 +36,8 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   accounts,
   isDark = false,
   adjustForBankHolidays = true,
+  showAmounts = false,
+  onOpenMfSync,
   onEditCard,
   onEditAccount,
   onOpenAddCard,
@@ -116,14 +122,80 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
       const linkedWithSchedule = cardsWithSchedule.filter((c) => c.card.bankAccountId === account.id);
       const nextPayment = linkedWithSchedule[0];
 
+      const confirmedTotal = linkedCards.reduce((sum, c) => {
+        if (c.nextPaymentAmount !== undefined && c.paymentAmountStatus !== 'unconfirmed') {
+          return sum + c.nextPaymentAmount;
+        }
+        return sum;
+      }, 0);
+      const hasConfirmed = linkedCards.some(
+        (c) => c.nextPaymentAmount !== undefined && c.paymentAmountStatus !== 'unconfirmed'
+      );
+      const shortfall =
+        account.balance !== undefined && hasConfirmed && account.balance < confirmedTotal
+          ? confirmedTotal - account.balance
+          : 0;
+
       return {
         account,
         cardCount: linkedCards.length,
         nextPaymentInfo: nextPayment ? nextPayment.info : null,
         nextCardName: nextPayment ? nextPayment.card.name : null,
+        confirmedTotal,
+        hasConfirmed,
+        shortfall,
       };
     });
   }, [accounts, cards, cardsWithSchedule]);
+
+  // 5. 金額サマリー（残高・確定予定合計・不足口座数）
+  const amountSummary = useMemo(() => {
+    const accountsWithBalance = accounts.filter((a) => a.balance !== undefined);
+    const totalBalance = accountsWithBalance.reduce((sum, a) => sum + (a.balance ?? 0), 0);
+    const totalConfirmedPayment = cards.reduce((sum, c) => {
+      if (c.nextPaymentAmount !== undefined && c.paymentAmountStatus !== 'unconfirmed') {
+        return sum + c.nextPaymentAmount;
+      }
+      return sum;
+    }, 0);
+    const shortageCount = accountSummaries.filter((s) => s.shortfall > 0).length;
+    return {
+      hasAnyBalance: accountsWithBalance.length > 0,
+      totalBalance,
+      totalConfirmedPayment,
+      shortageCount,
+    };
+  }, [accounts, cards, accountSummaries]);
+
+  const renderCardAmount = (card: CreditCard) => {
+    if (!showAmounts) return null;
+    if (card.nextPaymentAmount !== undefined && card.paymentAmountStatus !== 'unconfirmed') {
+      return (
+        <span className="font-mono font-bold text-xs sm:text-sm text-[var(--dads-sumi-900)] shrink-0">
+          {formatYen(card.nextPaymentAmount)}
+        </span>
+      );
+    }
+    if (card.nextPaymentAmount !== undefined && card.paymentAmountStatus === 'unconfirmed') {
+      return (
+        <span className="font-mono font-bold text-[11px] sm:text-xs text-[var(--dads-sumi-700)] shrink-0">
+          仮 {formatYen(card.nextPaymentAmount)}
+        </span>
+      );
+    }
+    if (card.unbilledAmount !== undefined) {
+      return (
+        <span className="text-[11px] text-[var(--dads-sumi-500)] font-mono shrink-0">
+          未確定 (利用 {formatYen(card.unbilledAmount)})
+        </span>
+      );
+    }
+    return (
+      <span className="text-[11px] text-[var(--dads-sumi-500)] shrink-0">
+        未確定
+      </span>
+    );
+  };
 
   // データが0件の場合のEmpty State
   if (cards.length === 0 && accounts.length === 0) {
@@ -223,6 +295,41 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         </div>
       </div>
 
+      {/* 金額表示モードON時のみ：残高・確定予定合計・MF更新アクションバー */}
+      {showAmounts && (
+        <div className="dads-card px-3.5 py-2.5 flex items-center justify-between gap-2.5 flex-wrap">
+          <div className="flex items-center gap-3 sm:gap-4 min-w-0 flex-wrap text-xs sm:text-sm">
+            <div className="flex items-baseline gap-1.5">
+              <span className="text-[11px] font-bold text-[var(--dads-sumi-700)]">口座残高</span>
+              <span className="font-mono font-bold text-[var(--dads-sumi-900)]">
+                {amountSummary.hasAnyBalance ? formatYen(amountSummary.totalBalance) : '未入力'}
+              </span>
+            </div>
+            <div className="flex items-baseline gap-1.5">
+              <span className="text-[11px] font-bold text-[var(--dads-sumi-700)]">確定予定</span>
+              <span className="font-mono font-bold text-[var(--dads-sumi-900)]">
+                {formatYen(amountSummary.totalConfirmedPayment)}
+              </span>
+            </div>
+            {amountSummary.shortageCount > 0 && (
+              <span className="text-[11px] font-bold px-2 py-0.5 rounded-[4px] bg-[var(--dads-danger-bg)] text-[var(--dads-danger)] border border-[var(--dads-danger)] whitespace-nowrap">
+                不足 {amountSummary.shortageCount}口座
+              </span>
+            )}
+          </div>
+          {onOpenMfSync && (
+            <button
+              type="button"
+              onClick={onOpenMfSync}
+              className="dads-action-btn hover:border-[var(--color-primary)] hover:text-[var(--color-primary)] shrink-0"
+            >
+              <RefreshCw strokeWidth={1.75} className="h-3.5 w-3.5" />
+              <span>金額を更新</span>
+            </button>
+          )}
+        </div>
+      )}
+
       {/* ========================================================
           1. 次回引き落とし予定（DADS Hero Card）
           ======================================================== */}
@@ -292,20 +399,23 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                       </span>
                     </div>
 
-                    {/* 口座表示 */}
-                    <div className="text-xs sm:text-sm text-[var(--dads-sumi-700)] flex items-center gap-1.5 pl-5 sm:pl-0 shrink-0">
-                      <Landmark
-                        strokeWidth={1.75}
-                        className="h-3.5 w-3.5 shrink-0"
-                        style={{ color: acc ? accColor : 'var(--color-primary)' }}
-                      />
-                      {acc ? (
-                        <span className="font-bold text-[var(--dads-sumi-900)] truncate max-w-[180px] sm:max-w-none">
-                          {acc.name}
-                        </span>
-                      ) : (
-                        <span className="text-[var(--dads-danger)] font-bold">口座未設定</span>
-                      )}
+                    {/* 口座表示（＆金額表示ON時は金額） */}
+                    <div className="text-xs sm:text-sm text-[var(--dads-sumi-700)] flex items-center justify-between sm:justify-end gap-2 pl-5 sm:pl-0 shrink-0">
+                      <div className="flex items-center gap-1.5 min-w-0">
+                        <Landmark
+                          strokeWidth={1.75}
+                          className="h-3.5 w-3.5 shrink-0"
+                          style={{ color: acc ? accColor : 'var(--color-primary)' }}
+                        />
+                        {acc ? (
+                          <span className="font-bold text-[var(--dads-sumi-900)] truncate max-w-[160px] sm:max-w-none">
+                            {acc.name}
+                          </span>
+                        ) : (
+                          <span className="text-[var(--dads-danger)] font-bold">口座未設定</span>
+                        )}
+                      </div>
+                      {renderCardAmount(card)}
                     </div>
                   </div>
                 );
@@ -399,20 +509,23 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                           </span>
                         </div>
 
-                        {/* 口座表示 */}
-                        <div className="text-xs sm:text-sm text-[var(--dads-sumi-700)] flex items-center gap-1.5 pl-5 sm:pl-0 shrink-0">
-                          <Landmark
-                            strokeWidth={1.75}
-                            className="h-3.5 w-3.5 shrink-0"
-                            style={{ color: acc ? accColor : 'var(--color-primary)' }}
-                          />
-                          {acc ? (
-                            <span className="font-bold text-[var(--dads-sumi-900)] truncate max-w-[180px] sm:max-w-none">
-                              {acc.name}
-                            </span>
-                          ) : (
-                            <span className="text-[var(--dads-danger)] font-bold">口座未設定</span>
-                          )}
+                        {/* 口座表示（＆金額表示ON時は金額） */}
+                        <div className="text-xs sm:text-sm text-[var(--dads-sumi-700)] flex items-center justify-between sm:justify-end gap-2 pl-5 sm:pl-0 shrink-0">
+                          <div className="flex items-center gap-1.5 min-w-0">
+                            <Landmark
+                              strokeWidth={1.75}
+                              className="h-3.5 w-3.5 shrink-0"
+                              style={{ color: acc ? accColor : 'var(--color-primary)' }}
+                            />
+                            {acc ? (
+                              <span className="font-bold text-[var(--dads-sumi-900)] truncate max-w-[160px] sm:max-w-none">
+                                {acc.name}
+                              </span>
+                            ) : (
+                              <span className="text-[var(--dads-danger)] font-bold">口座未設定</span>
+                            )}
+                          </div>
+                          {renderCardAmount(card)}
                         </div>
                       </div>
                     );
@@ -455,7 +568,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
 
           {/* 口座独立カード一覧 */}
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
-            {accountSummaries.map(({ account, cardCount, nextPaymentInfo }) => {
+            {accountSummaries.map(({ account, cardCount, nextPaymentInfo, confirmedTotal, hasConfirmed, shortfall }) => {
               const accColor = getAccessibleColorHex(account.color, isDark);
               return (
                 <div
@@ -483,6 +596,39 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                       {cardCount}枚
                     </span>
                   </div>
+
+                  {showAmounts && (account.balance !== undefined || hasConfirmed) && (
+                    <div className="pt-2 border-t border-[var(--dads-gray-200)] space-y-1 text-xs">
+                      <div className="flex items-center justify-between">
+                        <span className="text-[var(--dads-sumi-700)]">現在残高</span>
+                        <span className="font-mono font-bold text-[var(--dads-sumi-900)]">
+                          {account.balance !== undefined ? formatYen(account.balance) : '未入力'}
+                        </span>
+                      </div>
+                      {hasConfirmed && (
+                        <div className="flex items-center justify-between">
+                          <span className="text-[var(--dads-sumi-700)]">確定予定計</span>
+                          <span className="font-mono font-bold text-[var(--dads-sumi-900)]">
+                            {formatYen(confirmedTotal)}
+                          </span>
+                        </div>
+                      )}
+                      {account.balance !== undefined && hasConfirmed && (
+                        <div className="flex items-center justify-between pt-0.5">
+                          <span className="text-[var(--dads-sumi-700)]">過不足</span>
+                          {shortfall > 0 ? (
+                            <span className="font-mono font-bold text-[var(--dads-danger)]">
+                              {formatYen(shortfall)} 不足
+                            </span>
+                          ) : (
+                            <span className="font-bold text-[var(--dads-success)]">
+                              残高OK
+                            </span>
+                          )}
+                        </div>
+                      )}
+                    </div>
+                  )}
 
                   <div className="pt-2 border-t border-[var(--dads-gray-200)] flex items-center justify-between text-xs sm:text-sm text-[var(--dads-sumi-700)]">
                     <span>直近の予定</span>

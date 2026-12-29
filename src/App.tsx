@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
-import { CreditCard, BankAccount, ActiveTab, ThemeAccentColor } from './types';
+import { CreditCard, BankAccount, ActiveTab, ThemeAccentColor, MfImportPayload } from './types';
 import { getThemeColorConfig } from './utils/themeColors';
+import { parseMfHashPayload } from './utils/moneyForwardParser';
 import { Header } from './components/Header';
 import { BottomNav } from './components/BottomNav';
 import { DashboardView } from './components/DashboardView';
@@ -11,12 +12,14 @@ import { SettingsView } from './components/SettingsView';
 import { CardModal } from './components/CardModal';
 import { AccountModal } from './components/AccountModal';
 import { DeleteConfirmModal } from './components/DeleteConfirmModal';
+import { MoneyForwardSyncModal, AmountBatchUpdates } from './components/MoneyForwardSyncModal';
 
 const CARDS_STORAGE_KEY = 'card_payment_manager_cards_v2';
 const ACCOUNTS_STORAGE_KEY = 'card_payment_manager_accounts_v2';
 const THEME_STORAGE_KEY = 'card_payment_manager_theme_v2';
 const ACCENT_COLOR_STORAGE_KEY = 'card_payment_manager_accent_v2';
 const BANK_HOLIDAY_ADJUST_KEY = 'card_payment_manager_adjust_holiday_v2';
+const SHOW_AMOUNTS_STORAGE_KEY = 'card_payment_manager_show_amounts_v2';
 
 export default function App() {
   const [activeTab, setActiveTab] = useState<ActiveTab>('dashboard');
@@ -103,6 +106,22 @@ export default function App() {
     localStorage.setItem(BANK_HOLIDAY_ADJUST_KEY, JSON.stringify(enabled));
   };
 
+  // 口座残高・カード支払い額の表示モード（初期値false：今のシンプルな日付管理のまま）
+  const [showAmounts, setShowAmounts] = useState<boolean>(() => {
+    try {
+      const saved = localStorage.getItem(SHOW_AMOUNTS_STORAGE_KEY);
+      if (saved !== null) return JSON.parse(saved);
+    } catch (e) {
+      console.error(e);
+    }
+    return false;
+  });
+
+  const handleToggleShowAmounts = (enabled: boolean) => {
+    setShowAmounts(enabled);
+    localStorage.setItem(SHOW_AMOUNTS_STORAGE_KEY, JSON.stringify(enabled));
+  };
+
   // Load state from localStorage - 初期データは完全「0件」（まっさら）でスタート
   const [bankAccounts, setBankAccounts] = useState<BankAccount[]>(() => {
     try {
@@ -146,6 +165,72 @@ export default function App() {
   const [isAccountModalOpen, setIsAccountModalOpen] = useState(false);
   const [editingAccount, setEditingAccount] = useState<BankAccount | null>(null);
 
+  // マネーフォワード取り込み・一括金額更新モーダル
+  const [isMfModalOpen, setIsMfModalOpen] = useState(false);
+  const [pendingMfPayload, setPendingMfPayload] = useState<MfImportPayload | null>(null);
+
+  const handleOpenMfSync = () => {
+    setPendingMfPayload(null);
+    setIsMfModalOpen(true);
+  };
+
+  // URLハッシュ（#mf=...）からマネーフォワード転送データを受信（サーバーに送信されない）
+  useEffect(() => {
+    const consumeHashPayload = () => {
+      const payload = parseMfHashPayload(window.location.hash);
+      if (!payload) return;
+      window.history.replaceState(null, '', window.location.pathname + window.location.search);
+      setPendingMfPayload(payload);
+      setIsMfModalOpen(true);
+    };
+
+    consumeHashPayload();
+    window.addEventListener('hashchange', consumeHashPayload);
+    return () => {
+      window.removeEventListener('hashchange', consumeHashPayload);
+    };
+  }, []);
+
+  const handleApplyAmountUpdates = (updates: AmountBatchUpdates) => {
+    if (updates.accounts.length > 0) {
+      const accMap = new Map(updates.accounts.map((u) => [u.id, u]));
+      setBankAccounts((prev) =>
+        prev.map((acc) => {
+          const u = accMap.get(acc.id);
+          if (!u) return acc;
+          return {
+            ...acc,
+            balance: u.balance,
+            balanceUpdatedAt: u.balanceUpdatedAt,
+            ...(u.mfName ? { mfName: u.mfName } : {}),
+          };
+        })
+      );
+    }
+
+    if (updates.cards.length > 0) {
+      const cardMap = new Map(updates.cards.map((u) => [u.id, u]));
+      setCreditCards((prev) =>
+        prev.map((card) => {
+          const u = cardMap.get(card.id);
+          if (!u) return card;
+          return {
+            ...card,
+            nextPaymentAmount: u.nextPaymentAmount,
+            paymentAmountStatus: u.paymentAmountStatus,
+            ...(u.unbilledAmount !== undefined ? { unbilledAmount: u.unbilledAmount } : {}),
+            amountUpdatedAt: u.amountUpdatedAt,
+            ...(u.mfName ? { mfName: u.mfName } : {}),
+          };
+        })
+      );
+    }
+
+    if (!showAmounts) {
+      handleToggleShowAmounts(true);
+    }
+  };
+
   // Delete modal state
   const [deleteConfirmState, setDeleteConfirmState] = useState<{
     isOpen: boolean;
@@ -175,7 +260,7 @@ export default function App() {
   const handleSaveCard = (cardData: Omit<CreditCard, 'id'>, cardId?: string) => {
     if (cardId) {
       setCreditCards((prev) =>
-        prev.map((c) => (c.id === cardId ? { ...cardData, id: cardId } : c))
+        prev.map((c) => (c.id === cardId ? { ...c, ...cardData, id: cardId } : c))
       );
     } else {
       const newCard: CreditCard = {
@@ -213,7 +298,7 @@ export default function App() {
   const handleSaveAccount = (accountData: Omit<BankAccount, 'id'>, accountId?: string) => {
     if (accountId) {
       setBankAccounts((prev) =>
-        prev.map((a) => (a.id === accountId ? { ...accountData, id: accountId } : a))
+        prev.map((a) => (a.id === accountId ? { ...a, ...accountData, id: accountId } : a))
       );
     } else {
       const newAccount: BankAccount = {
@@ -286,6 +371,8 @@ export default function App() {
             accounts={bankAccounts}
             isDark={isDark}
             adjustForBankHolidays={adjustForBankHolidays}
+            showAmounts={showAmounts}
+            onOpenMfSync={handleOpenMfSync}
             onEditCard={handleOpenEditCard}
             onDeleteCard={handleRequestDeleteCard}
             onEditAccount={handleOpenEditAccount}
@@ -300,6 +387,7 @@ export default function App() {
             cards={creditCards}
             accounts={bankAccounts}
             isDark={isDark}
+            showAmounts={showAmounts}
             onOpenAddCard={handleOpenAddCard}
             onEditCard={handleOpenEditCard}
             onDeleteCard={handleRequestDeleteCard}
@@ -312,6 +400,7 @@ export default function App() {
             accounts={bankAccounts}
             cards={creditCards}
             isDark={isDark}
+            showAmounts={showAmounts}
             onOpenAddAccount={handleOpenAddAccount}
             onEditAccount={handleOpenEditAccount}
             onDeleteAccount={handleRequestDeleteAccount}
@@ -335,6 +424,9 @@ export default function App() {
             isDark={isDark}
             adjustForBankHolidays={adjustForBankHolidays}
             onToggleBankHolidayAdjustment={handleToggleBankHolidayAdjustment}
+            showAmounts={showAmounts}
+            onToggleShowAmounts={handleToggleShowAmounts}
+            onOpenMfSync={handleOpenMfSync}
             onRestoreData={handleRestoreData}
             themeAccentColor={themeAccentColor}
             onChangeThemeColor={handleSelectThemeAccent}
@@ -369,7 +461,7 @@ export default function App() {
         setActiveTab={setActiveTab}
       />
 
-      {/* Modals（データ登録・編集、削除確認） */}
+      {/* Modals（データ登録・編集、削除確認、マネーフォワード連携） */}
       <CardModal
         isOpen={isCardModalOpen}
         onClose={() => setIsCardModalOpen(false)}
@@ -377,6 +469,7 @@ export default function App() {
         editingCard={editingCard}
         bankAccounts={bankAccounts}
         isDark={isDark}
+        showAmounts={showAmounts}
         onOpenAddAccountModal={() => {
           setIsCardModalOpen(false);
           handleOpenAddAccount();
@@ -390,7 +483,20 @@ export default function App() {
         onSave={handleSaveAccount}
         editingAccount={editingAccount}
         isDark={isDark}
+        showAmounts={showAmounts}
         onDeleteAccount={handleRequestDeleteAccount}
+      />
+
+      <MoneyForwardSyncModal
+        isOpen={isMfModalOpen}
+        onClose={() => {
+          setIsMfModalOpen(false);
+          setPendingMfPayload(null);
+        }}
+        accounts={bankAccounts}
+        cards={creditCards}
+        initialPayload={pendingMfPayload}
+        onApplyUpdates={handleApplyAmountUpdates}
       />
 
       <DeleteConfirmModal

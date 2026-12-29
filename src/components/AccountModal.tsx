@@ -11,6 +11,7 @@ interface AccountModalProps {
   editingAccount?: BankAccount | null;
   onDeleteAccount?: (accountId: string) => void;
   isDark?: boolean;
+  showAmounts?: boolean;
 }
 
 const PRESET_COLORS = [
@@ -43,11 +44,13 @@ export const AccountModal: React.FC<AccountModalProps> = ({
   editingAccount,
   onDeleteAccount,
   isDark = false,
+  showAmounts = false,
 }) => {
   const [name, setName] = useState('');
   const [accountType, setAccountType] = useState('普通');
   const [color, setColor] = useState('#0047AB');
   const [note, setNote] = useState('');
+  const [balanceInput, setBalanceInput] = useState('');
   const [error, setError] = useState('');
 
   const suggestion = suggestAccountColor(name);
@@ -66,11 +69,13 @@ export const AccountModal: React.FC<AccountModalProps> = ({
       setAccountType(editingAccount.accountType || '普通');
       setColor(editingAccount.color || '#0047AB');
       setNote(editingAccount.note || '');
+      setBalanceInput(editingAccount.balance !== undefined ? String(editingAccount.balance) : '');
     } else {
       setName('');
       setAccountType('普通');
       setColor('#0047AB');
       setNote('');
+      setBalanceInput('');
     }
     setError('');
   }, [editingAccount, isOpen]);
@@ -84,15 +89,20 @@ export const AccountModal: React.FC<AccountModalProps> = ({
       return;
     }
 
-    onSave(
-      {
-        name: name.trim(),
-        accountType: accountType.trim() || undefined,
-        color,
-        note: note.trim() || undefined,
-      },
-      editingAccount?.id
-    );
+    const payload: Omit<BankAccount, 'id'> = {
+      name: name.trim(),
+      accountType: accountType.trim() || undefined,
+      color,
+      note: note.trim() || undefined,
+    };
+
+    if (showAmounts) {
+      const cleaned = balanceInput.replace(/[,¥￥円\s]/g, '');
+      const num = cleaned === '' ? undefined : Number.parseInt(cleaned, 10);
+      payload.balance = cleaned !== '' && Number.isFinite(num) ? num : undefined;
+    }
+
+    onSave(payload, editingAccount?.id);
 
     onClose();
   };
@@ -178,6 +188,29 @@ export const AccountModal: React.FC<AccountModalProps> = ({
               <option value="その他">その他</option>
             </select>
           </div>
+
+          {/* 現在残高（金額表示モードON時のみ） */}
+          {showAmounts && (
+            <div>
+              <div className="flex items-center justify-between mb-1.5">
+                <label className="text-xs sm:text-sm font-bold text-[var(--dads-sumi-900)]">
+                  現在の残高（円）
+                </label>
+                <span className="text-[11px] text-[var(--dads-sumi-500)]">任意</span>
+              </div>
+              <div className="flex items-center gap-1.5">
+                <span className="text-sm font-bold text-[var(--dads-sumi-700)]">¥</span>
+                <input
+                  type="number"
+                  inputMode="numeric"
+                  value={balanceInput}
+                  onChange={(e) => setBalanceInput(e.target.value)}
+                  placeholder="例: 10981"
+                  className="w-full rounded-[4px] bg-[var(--dads-white)] border border-[var(--dads-gray-300)] px-3 py-2 text-sm font-mono font-bold text-[var(--dads-sumi-900)] placeholder-[var(--dads-sumi-500)] focus:outline-none focus:ring-2 focus:ring-[var(--color-primary)]"
+                />
+              </div>
+            </div>
+          )}
 
           {/* シンボルカラー（丸スウォッチ 6列） */}
           <div>

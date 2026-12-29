@@ -2,12 +2,14 @@ import React, { useMemo } from 'react';
 import { BankAccount, CreditCard } from '../types';
 import { getDaysUntilNextPayment } from '../utils/paymentUtils';
 import { getBrandColorConfig, getAccessibleColorHex } from '../utils/colors';
+import { formatYen } from '../utils/moneyForwardParser';
 import { Plus, ChevronRight } from 'lucide-react';
 
 interface AccountManagementViewProps {
   accounts: BankAccount[];
   cards: CreditCard[];
   isDark?: boolean;
+  showAmounts?: boolean;
   onOpenAddAccount: () => void;
   onEditAccount: (account: BankAccount) => void;
   onDeleteAccount: (accountId: string) => void;
@@ -17,6 +19,7 @@ export const AccountManagementView: React.FC<AccountManagementViewProps> = ({
   accounts,
   cards,
   isDark = false,
+  showAmounts = false,
   onOpenAddAccount,
   onEditAccount,
 }) => {
@@ -51,10 +54,27 @@ export const AccountManagementView: React.FC<AccountManagementViewProps> = ({
         };
       }
 
+      const confirmedTotal = linkedCards.reduce((sum, c) => {
+        if (c.nextPaymentAmount !== undefined && c.paymentAmountStatus !== 'unconfirmed') {
+          return sum + c.nextPaymentAmount;
+        }
+        return sum;
+      }, 0);
+      const hasConfirmed = linkedCards.some(
+        (c) => c.nextPaymentAmount !== undefined && c.paymentAmountStatus !== 'unconfirmed'
+      );
+      const shortfall =
+        account.balance !== undefined && hasConfirmed && account.balance < confirmedTotal
+          ? confirmedTotal - account.balance
+          : 0;
+
       return {
         account,
         linkedCards,
         nearestPayment,
+        confirmedTotal,
+        hasConfirmed,
+        shortfall,
       };
     });
   }, [accounts, cards]);
@@ -95,7 +115,7 @@ export const AccountManagementView: React.FC<AccountManagementViewProps> = ({
       ) : (
         /* DADS フラットカードUI（外枠8px角丸、内側タグ・ボタン4px角丸） */
         <div className="space-y-2.5">
-          {accountsWithDetails.map(({ account, linkedCards, nearestPayment }) => {
+          {accountsWithDetails.map(({ account, linkedCards, nearestPayment, confirmedTotal, hasConfirmed, shortfall }) => {
             const accColor = getAccessibleColorHex(account.color, isDark);
 
             return (
@@ -104,7 +124,7 @@ export const AccountManagementView: React.FC<AccountManagementViewProps> = ({
                 onClick={() => onEditAccount(account)}
                 className="dads-card p-3.5 sm:p-4 hover:border-[var(--color-primary)] transition-colors flex flex-col gap-3 cursor-pointer group"
               >
-                {/* カード上部：口座名・種別・シェブロン */}
+                {/* カード上部：口座名・種別・残高・シェブロン */}
                 <div className="flex items-start justify-between gap-2.5">
                   <div className="flex items-start gap-2.5 min-w-0 flex-1">
                     {/* 口座カラーバッジ */}
@@ -130,11 +150,29 @@ export const AccountManagementView: React.FC<AccountManagementViewProps> = ({
                     </div>
                   </div>
 
-                  {/* 右端：シンプルな線シェブロン（編集・削除はタップ後のモーダルから実行） */}
-                  <ChevronRight
-                    strokeWidth={1.75}
-                    className="h-5 w-5 text-[var(--dads-sumi-500)] group-hover:text-[var(--color-primary)] transition-colors shrink-0 mt-0.5"
-                  />
+                  {/* 右端：現在残高（表示ON時）＋シンプルな線シェブロン */}
+                  <div className="flex items-center gap-2 shrink-0 mt-0.5">
+                    {showAmounts && (
+                      <div className="text-right">
+                        <div className="text-sm sm:text-base font-mono font-bold text-[var(--dads-sumi-900)] leading-tight whitespace-nowrap">
+                          {account.balance !== undefined ? formatYen(account.balance) : '残高未入力'}
+                        </div>
+                        {account.balance !== undefined && hasConfirmed && (
+                          <div
+                            className={`text-[11px] font-bold leading-tight mt-0.5 whitespace-nowrap ${
+                              shortfall > 0 ? 'text-[var(--dads-danger)]' : 'text-[var(--dads-success)]'
+                            }`}
+                          >
+                            {shortfall > 0 ? `${formatYen(shortfall)} 不足` : '残高OK'}
+                          </div>
+                        )}
+                      </div>
+                    )}
+                    <ChevronRight
+                      strokeWidth={1.75}
+                      className="h-5 w-5 text-[var(--dads-sumi-500)] group-hover:text-[var(--color-primary)] transition-colors shrink-0"
+                    />
+                  </div>
                 </div>
 
                 {/* カード中央：紐づくクレジットカード一覧（枠線なしの軽量チップで統一） */}
@@ -162,7 +200,16 @@ export const AccountManagementView: React.FC<AccountManagementViewProps> = ({
                   )}
                 </div>
 
-                {/* カード下部：直近引き落とし予定情報（シンプルなテキスト表現で枠線を削減） */}
+                {/* カード下部：確定予定合計（表示ON時）＆ 直近引き落とし予定情報 */}
+                {showAmounts && hasConfirmed && (
+                  <div className="pt-2 border-t border-[var(--dads-gray-200)] flex items-center justify-between text-xs">
+                    <span className="text-[var(--dads-sumi-700)] font-bold">確定引き落とし計</span>
+                    <span className="font-mono font-bold text-[var(--dads-sumi-900)]">
+                      {formatYen(confirmedTotal)}
+                    </span>
+                  </div>
+                )}
+
                 {nearestPayment && (
                   <div className="pt-2.5 border-t border-[var(--dads-gray-200)] flex items-center justify-between gap-2 text-xs sm:text-sm">
                     <div className="flex items-center gap-1.5 min-w-0 flex-1">
